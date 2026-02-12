@@ -1,15 +1,344 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Fira+Code:wght@300..700&family=Geist+Mono:wght@100..900&family=Geist:wght@100..900&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400..700;1,400..700&family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Outfit:wght@100..900&family=Oxanium:wght@200..800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&family=Roboto:ital,wght@0,100..900;1,100..900&family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&family=Space+Grotesk:wght@300..700&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JS Object Hashing Benchmark</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 { text-align: center; color: #2c3e50; }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #2980b9; }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        th { background-color: #f8f9fa; font-weight: 600; }
+        .bar-container {
+            width: 100%;
+            background-color: #f0f0f0;
+            border-radius: 4px;
+            height: 20px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .bar {
+            height: 100%;
+            background-color: #2ecc71;
+            transition: width 0.5s;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            margin-bottom: 10px;
+            font-family: monospace;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .status { margin-top: 10px; font-weight: bold; color: #7f8c8d; }
+        .hash-output { font-family: monospace; font-size: 0.85em; color: #555; }
+    </style>
+    
+    <!-- Libraries via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/object-hash@3.0.0/dist/object_hash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.11.0/dist/xxhash64.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.11.0/dist/md5.umd.min.js"></script>
+    
+    <!-- Simple stable stringify implementation for fair comparison -->
+    <script>
+        function stableStringify(obj) {
+            if (obj === null || typeof obj !== 'object') {
+                return JSON.stringify(obj);
+            }
+            if (Array.isArray(obj)) {
+                return '[' + obj.map(stableStringify).join(',') + ']';
+            }
+            const keys = Object.keys(obj).sort();
+            return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(obj[k])).join(',') + '}';
+        }
+    </script>
+</head>
+<body>
+
+    <h1>JS Object Hashing Benchmark</h1>
+
+    <div class="card">
+        <h2>1. Test Data</h2>
+        <p>Define the object structure to be hashed.</p>
+        <textarea id="testData">
+{
+  "id": "12345",
+  "name": "Benchmark Object",
+  "tags": ["perf", "hash", "js"],
+  "meta": {
+    "created": 1678900000,
+    "active": true,
+    "nested": { "a": 1, "b": 2 }
+  },
+  "list": [
+    { "id": 1, "val": "x" },
+    { "id": 2, "val": "y" }
+  ]
+}
+        </textarea>
+        <div>
+            <label>Iterations: <input type="number" id="iterations" value="5000" style="width: 80px; padding: 5px;"></label>
+            <button onclick="runBenchmark()" id="runBtn">Run Benchmark</button>
+        </div>
+        <div class="status" id="status">Ready</div>
+    </div>
+
+    <div class="card">
+        <h2>2. Results</h2>
+        <table id="resultsTable">
+            <thead>
+                <tr>
+                    <th>Library / Method</th>
+                    <th>Ops/Sec</th>
+                    <th>Time (ms)</th>
+                    <th>Speed</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Results will appear here -->
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>3. Hash Verification</h2>
+        <p>Verify that "Ordered" hashing produces the same hash for key-reordered objects.</p>
+        <table id="verificationTable">
+            <thead>
+                <tr>
+                    <th>Method</th>
+                    <th>Original Hash</th>
+                    <th>Reordered Hash</th>
+                    <th>Match?</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Verification results -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Setup hash-wasm
+        const { xxhash64, md5 } = window.hashwasm || {};
+
+        async function runBenchmark() {
+            const runBtn = document.getElementById('runBtn');
+            const status = document.getElementById('status');
+            const tableBody = document.querySelector('#resultsTable tbody');
+            const verifyBody = document.querySelector('#verificationTable tbody');
+            const iterations = parseInt(document.getElementById('iterations').value) || 1000;
+            
+            let dataStr = document.getElementById('testData').value;
+            let dataObj;
+            try {
+                dataObj = JSON.parse(dataStr);
+            } catch (e) {
+                alert("Invalid JSON in Test Data");
+                return;
+            }
+
+            // Create a reordered version for verification
+            const reorderedObj = JSON.parse(JSON.stringify(dataObj));
+            // Simple swap of keys if it's an object
+            if (typeof reorderedObj === 'object' && !Array.isArray(reorderedObj) && reorderedObj !== null) {
+                const keys = Object.keys(reorderedObj).reverse();
+                const newObj = {};
+                keys.forEach(k => newObj[k] = reorderedObj[k]);
+                // This doesn't actually reorder internal storage in all engines but implies intent
+                // For a better test we rely on the stringifier handling it
+            }
+
+            runBtn.disabled = true;
+            tableBody.innerHTML = '';
+            verifyBody.innerHTML = '';
+            
+            const benchmarks = [
+                {
+                    name: 'object-hash (default)',
+                    type: 'ordered',
+                    fn: () => objectHash(dataObj)
+                },
+                {
+                    name: 'SparkMD5 + JSON.stringify',
+                    type: 'unordered',
+                    fn: () => SparkMD5.hash(JSON.stringify(dataObj))
+                },
+                {
+                    name: 'SparkMD5 + stableStringify',
+                    type: 'ordered',
+                    fn: () => SparkMD5.hash(stableStringify(dataObj))
+                },
+                {
+                    name: 'WebCrypto SHA-256 + stableStringify',
+                    type: 'ordered',
+                    async: true,
+                    fn: async () => {
+                        const msgBuffer = new TextEncoder().encode(stableStringify(dataObj));
+                        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+                        return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+                    }
+                },
+                {
+                    name: 'hash-wasm xxHash64 + stableStringify',
+                    type: 'ordered',
+                    async: true,
+                    fn: async () => await hashwasm.xxhash64(stableStringify(dataObj))
+                },
+                 {
+                    name: 'hash-wasm MD5 + stableStringify',
+                    type: 'ordered',
+                    async: true,
+                    fn: async () => await hashwasm.md5(stableStringify(dataObj))
+                }
+            ];
+
+            // 1. Verification Phase
+            status.textContent = "Verifying hashes...";
+            await new Promise(r => setTimeout(r, 100)); // UI refresh
+
+            // Create explicitly reordered object for verification test
+            // We'll reverse keys at the top level
+            const keys = Object.keys(dataObj).reverse();
+            const reorderedData = {};
+            keys.forEach(k => reorderedData[k] = dataObj[k]);
+
+            for (const bench of benchmarks) {
+                try {
+                    let h1, h2;
+                    if (bench.async) {
+                        h1 = await bench.fn();
+                        // For verification, we need to run the function with reordered data
+                        // But our bench.fn closes over 'dataObj'. 
+                        // We'll manually replicate the logic here for verification
+                        if (bench.name.includes('WebCrypto')) {
+                            const msgBuffer = new TextEncoder().encode(stableStringify(reorderedData));
+                            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+                            h2 = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+                        } else if (bench.name.includes('xxHash64')) {
+                            h2 = await hashwasm.xxhash64(stableStringify(reorderedData));
+                        } else if (bench.name.includes('MD5 + stable')) {
+                            h2 = await hashwasm.md5(stableStringify(reorderedData));
+                        }
+                    } else {
+                        h1 = bench.fn();
+                        if (bench.name.includes('object-hash')) {
+                            h2 = objectHash(reorderedData);
+                        } else if (bench.name.includes('SparkMD5 + stable')) {
+                            h2 = SparkMD5.hash(stableStringify(reorderedData));
+                        } else if (bench.name.includes('SparkMD5 + JSON')) {
+                            h2 = SparkMD5.hash(JSON.stringify(reorderedData));
+                        }
+                    }
+
+                    const match = h1 === h2;
+                    const row = verifyBody.insertRow();
+                    row.innerHTML = `
+                        <td>${bench.name} <span style="font-size:0.8em; color: #666">(${bench.type})</span></td>
+                        <td class="hash-output" title="${h1}">${h1.substring(0, 8)}...</td>
+                        <td class="hash-output" title="${h2}">${h2.substring(0, 8)}...</td>
+                        <td style="color: ${match ? 'green' : (bench.type === 'unordered' ? 'orange' : 'red')}">
+                            ${match ? '✓ Match' : (bench.type === 'unordered' ? 'Diff (Expected)' : '✗ Diff')}
+                        </td>
+                    `;
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+
+            // 2. Benchmark Phase
+            let maxOps = 0;
+            const results = [];
+
+            for (const bench of benchmarks) {
+                status.textContent = `Running ${bench.name}...`;
+                await new Promise(r => setTimeout(r, 50));
+
+                const start = performance.now();
+                
+                if (bench.async) {
+                    // For async, we await sequentially (not parallel, to be fair to CPU)
+                    for (let i = 0; i < iterations; i++) {
+                        await bench.fn();
+                    }
+                } else {
+                    for (let i = 0; i < iterations; i++) {
+                        bench.fn();
+                    }
+                }
+
+                const end = performance.now();
+                const duration = end - start;
+                const opsPerSec = Math.round((iterations / duration) * 1000);
+                
+                if (opsPerSec > maxOps) maxOps = opsPerSec;
+                
+                results.push({
+                    name: bench.name,
+                    ops: opsPerSec,
+                    time: duration.toFixed(2)
+                });
+            }
+
+            // Render Results
+            results.sort((a, b) => b.ops - a.ops);
+
+            results.forEach(res => {
+                const row = tableBody.insertRow();
+                const percent = Math.round((res.ops / maxOps) * 100);
+                row.innerHTML = `
+                    <td>${res.name}</td>
+                    <td><strong>${res.ops.toLocaleString()}</strong></td>
+                    <td>${res.time}</td>
+                    <td>
+                        <div class="bar-container">
+                            <div class="bar" style="width: ${percent}%; background-color: hsl(${percent}, 70%, 50%)"></div>
+                        </div>
+                    </td>
+                `;
+            });
+
+            status.textContent = "Done!";
+            runBtn.disabled = false;
+        }
+    </script>
+</body>
 </html>
